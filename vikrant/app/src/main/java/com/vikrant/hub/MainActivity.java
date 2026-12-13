@@ -5,6 +5,10 @@ import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.InputType;
+import android.text.method.PasswordTransformationMethod;
+import android.view.inputmethod.InputMethodManager;
+import java.security.MessageDigest;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.*;
@@ -26,6 +30,10 @@ public class MainActivity extends Activity {
     private final Map<String, WebView> pages = new HashMap<>();
     private FrameLayout root;
     private View home;
+    private View lock;
+    private EditText password;
+    private static final String PASS_HASH =
+        "4933c2790da70c85f97be7f8a300a350a79cb61598b8b83550a13ffa1aca9778";
     private WebView current;
     private View fullscreen;
     private WebChromeClient.CustomViewCallback fullscreenDone;
@@ -75,6 +83,13 @@ public class MainActivity extends Activity {
             btn.animate().alpha(1f).translationY(0f).setStartDelay(150L * i).setDuration(450).start();
         }
 
+        TextView madeBy = new TextView(this);
+        madeBy.setText("Made By VIKRANT");
+        madeBy.setTextColor(0xFFFFB27A);
+        madeBy.setGravity(Gravity.CENTER);
+        madeBy.setPadding(0, 48, 0, 0);
+        list.addView(madeBy);
+
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.addView(list);
@@ -83,7 +98,100 @@ public class MainActivity extends Activity {
         screen.addView(scroll);
         home = screen;
         root.addView(home);
-        setContentView(root);
+        // Upar ki parat: app, uske upar watermark, sabse upar password screen
+        FrameLayout outer = new FrameLayout(this);
+        outer.addView(root);
+
+        TextView mark = new TextView(this);
+        mark.setText("Vikrant");
+        mark.setTextSize(22);
+        mark.setTextColor(0x55FFB27A);
+        mark.setShadowLayer(4, 0, 0, 0x55000000);
+        FrameLayout.LayoutParams corner = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        corner.setMargins(0, 0, 32, 160);
+        outer.addView(mark, corner);
+
+        lock = lockScreen();
+        outer.addView(lock);
+        setContentView(outer);
+        lockApp();
+    }
+
+    private View lockScreen() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(64, 64, 64, 64);
+
+        TextView title = new TextView(this);
+        title.setText("VIKRANT");
+        title.setTextSize(36);
+        title.setTextColor(0xFFFFFFFF);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+
+        password = new EditText(this);
+        password.setHint("Password");
+        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        password.setTextColor(0xFFFFFFFF);
+        password.setHintTextColor(0x88FFFFFF);
+        password.setGravity(Gravity.CENTER);
+        box.addView(password, new LinearLayout.LayoutParams(-1, -2));
+
+        Button open = new Button(this);
+        open.setText("Unlock");
+        open.setOnClickListener(v -> unlock());
+        box.addView(open);
+        password.setOnEditorActionListener((v, action, event) -> { unlock(); return true; });
+        password.setSingleLine(true);
+        // setSingleLine password dots hata deta hai, isliye dobara lagao
+        password.setTransformationMethod(PasswordTransformationMethod.getInstance());
+
+        TextView madeBy = new TextView(this);
+        madeBy.setText("Made By VIKRANT");
+        madeBy.setTextColor(0xFFFFB27A);
+        madeBy.setGravity(Gravity.CENTER);
+        madeBy.setPadding(0, 48, 0, 0);
+        box.addView(madeBy);
+
+        FrameLayout screen = new FrameLayout(this);
+        screen.addView(new Background(this));
+        screen.addView(box);
+        screen.setClickable(true);
+        return screen;
+    }
+
+    private void lockApp() {
+        password.setText("");
+        root.setVisibility(View.INVISIBLE);
+        lock.setVisibility(View.VISIBLE);
+    }
+
+    private void unlock() {
+        if (!PASS_HASH.equals(sha256(password.getText().toString()))) {
+            password.setText("");
+            password.setError("Galat password");
+            return;
+        }
+        ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                .hideSoftInputFromWindow(password.getWindowToken(), 0);
+        lock.setVisibility(View.GONE);
+        root.setVisibility(View.VISIBLE);
+    }
+
+    private static String sha256(String text) {
+        try {
+            StringBuilder out = new StringBuilder();
+            for (byte b : MessageDigest.getInstance("SHA-256").digest(text.getBytes("UTF-8")))
+                out.append(String.format("%02x", b));
+            return out.toString();
+        } catch (Exception e) { return ""; }
+    }
+
+    // App se bahar jaate hi dobara lock (photo chunte waqt nahi)
+    @Override protected void onStop() {
+        super.onStop();
+        if (!isChangingConfigurations() && picking == null) lockApp();
     }
 
     private void show(String name, String url) {
@@ -153,6 +261,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (lock.getVisibility() == View.VISIBLE) { super.onBackPressed(); return; }
         if (fullscreen != null) { current.getWebChromeClient().onHideCustomView(); return; }
         if (current == null) { super.onBackPressed(); return; }
         if (current.canGoBack()) { current.goBack(); return; }
