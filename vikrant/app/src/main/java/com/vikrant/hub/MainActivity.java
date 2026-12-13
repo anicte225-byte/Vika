@@ -2,6 +2,7 @@ package com.vikrant.hub;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -24,7 +25,7 @@ public class MainActivity extends Activity {
 
     private final Map<String, WebView> pages = new HashMap<>();
     private FrameLayout root;
-    private LinearLayout home;
+    private View home;
     private WebView current;
     private View fullscreen;
     private WebChromeClient.CustomViewCallback fullscreenDone;
@@ -34,22 +35,53 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         root = new FrameLayout(this);
         root.setBackgroundColor(0xFF101018);
-        home = new LinearLayout(this);
-        home.setOrientation(LinearLayout.VERTICAL);
-        home.setGravity(Gravity.CENTER);
-        home.setPadding(64, 64, 64, 64);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setGravity(Gravity.CENTER_HORIZONTAL);
+        list.setPadding(64, 96, 64, 64);
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.logo);
+        list.addView(logo, new LinearLayout.LayoutParams(280, 280));
+
         TextView title = new TextView(this);
-        title.setText("Vikrant");
+        title.setText("VIKRANT");
         title.setTextSize(36);
+        title.setLetterSpacing(0.25f);
         title.setTextColor(0xFFFFFFFF);
         title.setGravity(Gravity.CENTER);
-        home.addView(title);
-        for (String[] app : APPS) {
+        title.setPadding(0, 24, 0, 48);
+        list.addView(title);
+
+        for (int i = 0; i < APPS.length; i++) {
+            String[] app = APPS[i];
             Button btn = new Button(this);
             btn.setText(app[0]);
+            btn.setTextColor(0xFFFFFFFF);
+            btn.setTextSize(18);
+            btn.setAllCaps(false);
+            GradientDrawable card = new GradientDrawable();
+            card.setColor(0x33FFFFFF);
+            card.setStroke(2, 0x66FFB27A);
+            card.setCornerRadius(48);
+            btn.setBackground(card);
             btn.setOnClickListener(v -> show(app[0], app[1]));
-            home.addView(btn);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 160);
+            lp.setMargins(0, 16, 0, 16);
+            list.addView(btn, lp);
+            // Buttons ek-ek karke neeche se aate hain
+            btn.setAlpha(0f);
+            btn.setTranslationY(80f);
+            btn.animate().alpha(1f).translationY(0f).setStartDelay(150L * i).setDuration(450).start();
         }
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(list);
+        FrameLayout screen = new FrameLayout(this);
+        screen.addView(new Background(this));
+        screen.addView(scroll);
+        home = screen;
         root.addView(home);
         setContentView(root);
     }
